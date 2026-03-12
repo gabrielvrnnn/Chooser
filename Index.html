@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Chooser</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #080810;
+    --card: #12121e;
+    --card2: #1a1a2e;
+    --accent1: #FF6B6B;
+    --accent2: #4ECDC4;
+    --text: #ffffff;
+    --muted: #555570;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    overflow: hidden;
+    height: 100%;
+    width: 100%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    position: fixed;
+  }
+
+  .screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    top: env(safe-area-inset-top, 0);
+    bottom: env(safe-area-inset-bottom, 0);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+  }
+  .screen.hidden { display: none; }
+
+  /* ── CONFIG ── */
+  #config-screen {
+    background: radial-gradient(ellipse at 30% 20%, #1a0a2e 0%, var(--bg) 60%);
+  }
+
+  .logo { font-size: 52px; margin-bottom: 4px; }
+  .title {
+    font-size: 38px; font-weight: 900; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 36px; }
+
+  .config-card {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 28px 32px;
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    border: 1px solid #ffffff08;
+  }
+
+  .config-row label {
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); display: block; margin-bottom: 14px;
+  }
+
+  .stepper {
+    display: flex; align-items: center; justify-content: center; gap: 20px;
+  }
+
+  .step-btn {
+    width: 46px; height: 46px; border-radius: 50%; border: 2px solid;
+    background: transparent; font-size: 22px; font-weight: 900;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s, opacity 0.2s;
+    font-family: 'Nunito', sans-serif;
+  }
+  .step-btn:active { transform: scale(0.9); }
+  .step-btn.minus { border-color: var(--accent1); color: var(--accent1); }
+  .step-btn.plus { border-color: var(--accent2); color: var(--accent2); }
+  .step-btn:disabled { opacity: 0.25; }
+
+  .step-val { font-size: 44px; font-weight: 900; min-width: 56px; text-align: center; }
+
+  .config-summary {
+    background: var(--bg);
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+    border: 1px solid #ffffff06;
+  }
+
+  .btn-primary {
+    margin-top: 28px;
+    padding: 16px 48px;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    border: none; border-radius: 50px;
+    color: white; font-size: 18px; font-weight: 900;
+    cursor: pointer; font-family: 'Nunito', sans-serif;
+    box-shadow: 0 8px 32px rgba(78,205,196,0.25);
+    transition: transform 0.15s, box-shadow 0.15s;
+    letter-spacing: 0.3px;
+  }
+  .btn-primary:active { transform: scale(0.96); box-shadow: 0 4px 16px rgba(78,205,196,0.2); }
+
+  /* ── GAME SCREEN ── */
+  #game-screen {
+    padding: 0;
+    background: var(--bg);
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1;
+  }
+
+  #topbar {
+    position: absolute;
+    top: max(env(safe-area-inset-top, 0px), 16px);
+    left: 0; right: 0;
+    padding: 8px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 10;
+    pointer-events: none;
+  }
+  #topbar button, #topbar .counter-badge {
+    pointer-events: all;
+  }
+
+  .btn-back {
+    background: var(--card); border: none; color: var(--muted);
+    padding: 10px 20px; border-radius: 20px; font-size: 14px;
+    cursor: pointer; font-family: 'Nunito', sans-serif; font-weight: 700;
+  }
+
+  .counter-badge {
+    background: var(--card); border-radius: 20px;
+    padding: 10px 20px; font-size: 14px; color: var(--muted); font-weight: 700;
+  }
+
+  #instruction {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 5;
+    transition: opacity 0.4s;
+    width: 80%;
+  }
+  #instruction .inst-emoji { font-size: 64px; margin-bottom: 16px; display: block; }
+  #instruction .inst-text {
+    color: #3a3a5a;
+    font-size: 20px; font-weight: 800;
+    text-shadow: 0 0 40px #4ECDC430;
+  }
+
+  /* Countdown */
+  #countdown-overlay {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.65); z-index: 30; pointer-events: none;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  #countdown-overlay.show { opacity: 1; }
+  #countdown-num {
+    font-size: 130px; font-weight: 900;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: countPulse 1s ease forwards;
+  }
+
+  /* Finger dots */
+  .finger-dot {
+    position: fixed;
+    width: 88px; height: 88px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 900; color: white;
+    pointer-events: none;
+    z-index: 20;
+    transform: translate(-50%, -50%) scale(1);
+    will-change: left, top;
+  }
+  .finger-dot.eliminated {
+    transform: translate(-50%, -50%) scale(0.5) !important;
+    opacity: 0.2 !important;
+    box-shadow: none !important;
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s, box-shadow 0.35s !important;
+  }
+
+  /* ── RESULT SCREEN ── */
+  #result-screen {
+    background: radial-gradient(ellipse at 50% 0%, #1a2a1a 0%, var(--bg) 60%);
+    text-align: center;
+  }
+
+  .result-emoji { font-size: 76px; animation: bounceIn 0.5s ease; }
+  .result-title { font-size: 30px; font-weight: 900; margin: 16px 0 8px; }
+  .result-subtitle { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+
+  .winners-row {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    justify-content: center; margin-bottom: 12px;
+  }
+
+  .winner-circle {
+    width: 80px; height: 80px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: 900; color: white;
+    animation: popIn 0.4s ease both;
+  }
+
+  .btn-row { display: flex; gap: 12px; margin-top: 28px; }
+  .btn-secondary {
+    padding: 14px 28px;
+    background: var(--card); border: 2px solid #ffffff14;
+    border-radius: 50px; color: white;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    transition: transform 0.1s;
+  }
+  .btn-secondary:active { transform: scale(0.95); }
+
+  /* Animations */
+  @keyframes countPulse {
+    0% { transform: scale(0.4); opacity: 0; }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes bounceIn {
+    0% { transform: scale(0.3); opacity: 0; }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes popIn {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  @keyframes ripple {
+    0% { transform: translate(-50%,-50%) scale(0.8); opacity: 0.8; }
+    100% { transform: translate(-50%,-50%) scale(2.5); opacity: 0; }
+  }
+
+  .ripple {
+    position: fixed;
+    width: 88px; height: 88px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: ripple 0.6s ease forwards;
+    z-index: 18;
+  }
+</style>
+</head>
+<body>
+
+<!-- CONFIG SCREEN -->
+<div class="screen" id="config-screen">
+  <div class="logo">☝️</div>
+  <div class="title">Chooser</div>
+  <div class="subtitle">Posez vos doigts, le destin décide.</div>
+
+  <div class="config-card">
+    <div class="config-row">
+      <label>Nombre de joueurs</label>
+      <div class="stepper">
+        <button class="step-btn minus" id="players-minus">−</button>
+        <div class="step-val" id="players-val">4</div>
+        <button class="step-btn plus" id="players-plus">+</button>
+      </div>
+    </div>
+    <div class="config-row">
+      <label>Nombre de gagnants</label>
+      <div class="stepper">
+        <button class="step-btn minus" id="winners-minus">−</button>
+        <div class="step-val" id="winners-val">1</div>
+        <button class="step-btn plus" id="winners-plus">+</button>
+      </div>
+    </div>
+    <div class="config-summary" id="config-summary">
+      4 joueurs · 1 gagnant · 3 éliminés
+    </div>
+  </div>
+
+  <button class="btn-primary" id="start-btn">Lancer le jeu 🎮</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen hidden" id="game-screen">
+  <div id="topbar">
+    <button class="btn-back" id="back-btn">← Config</button>
+    <div class="counter-badge" id="counter-badge">0 / 4 doigts</div>
+  </div>
+
+  <div id="instruction">
+    <div class="inst-emoji" id="inst-emoji">☝️</div>
+    <div class="inst-text" id="inst-text">Posez 4 doigts sur l'écran</div>
+  </div>
+
+  <div id="countdown-overlay">
+    <div id="countdown-num">3</div>
+  </div>
+</div>
+
+<!-- RESULT SCREEN -->
+<div class="screen hidden" id="result-screen">
+  <div class="result-emoji">🎉</div>
+  <div class="result-title" id="result-title">Le gagnant !</div>
+  <div class="winners-row" id="winners-row"></div>
+  <div class="result-subtitle" id="result-subtitle"></div>
+  <div class="btn-row">
+    <button class="btn-secondary" id="replay-btn">🔄 Rejouer</button>
+    <button class="btn-primary" id="config-btn" style="margin-top:0">⚙️ Config</button>
+  </div>
+</div>
+
+<script>
+const COLORS = [
+  "#FF6B6B","#4ECDC4","#45B7D1","#96CEB4","#FFEAA7",
+  "#DDA0DD","#98D8C8","#F7DC6F","#BB8FCE","#85C1E9",
+  "#F0B27A","#82E0AA","#F1948A","#AED6F1","#A9DFBF"
+];
+
+let numPlayers = 4;
+let numWinners = 1;
+let fingers = {}; // id -> {x, y, color, el, active}
+let phase = "place"; // place | locked | eliminating | done
+let countdownVal = null;
+let countdownTimer = null;
+let elimTimer = null;
+let colorIndex = 0;
+
+// ── DOM ──
+const configScreen = document.getElementById('config-screen');
+const gameScreen = document.getElementById('game-screen');
+const resultScreen = document.getElementById('result-screen');
+const playersVal = document.getElementById('players-val');
+const winnersVal = document.getElementById('winners-val');
+const configSummary = document.getElementById('config-summary');
+const counterBadge = document.getElementById('counter-badge');
+const instruction = document.getElementById('instruction');
+const instEmoji = document.getElementById('inst-emoji');
+const instText = document.getElementById('inst-text');
+const countdownOverlay = document.getElementById('countdown-overlay');
+const countdownNum = document.getElementById('countdown-num');
+
+function updateConfig() {
+  playersVal.textContent = numPlayers;
+  winnersVal.textContent = numWinners;
+  const elim = numPlayers - numWinners;
+  configSummary.textContent = `${numPlayers} joueur${numPlayers>1?'s':''} · ${numWinners} gagnant${numWinners>1?'s':''} · ${elim} éliminé${elim>1?'s':''}`;
+  document.getElementById('players-minus').disabled = numPlayers <= 2;
+  document.getElementById('players-plus').disabled = numPlayers >= 10;
+  document.getElementById('winners-minus').disabled = numWinners <= 1;
+  document.getElementById('winners-plus').disabled = numWinners >= numPlayers - 1;
+}
+
+document.getElementById('players-minus').addEventListener('click', () => { numPlayers = Math.max(2, numPlayers-1); if(numWinners >= numPlayers) numWinners = numPlayers-1; updateConfig(); });
+document.getElementById('players-plus').addEventListener('click', () => { numPlayers = Math.min(10, numPlayers+1); updateConfig(); });
+document.getElementById('winners-minus').addEventListener('click', () => { numWinners = Math.max(1, numWinners-1); updateConfig(); });
+document.getElementById('winners-plus').addEventListener('click', () => { numWinners = Math.min(numPlayers-1, numWinners+1); updateConfig(); });
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  showScreen('game');
+  resetGame();
+});
+document.getElementById('back-btn').addEventListener('click', () => { clearAllTimers(); showScreen('config'); });
+document.getElementById('replay-btn').addEventListener('click', () => { showScreen('game'); resetGame(); });
+document.getElementById('config-btn').addEventListener('click', () => { showScreen('config'); });
+
+function showScreen(name) {
+  configScreen.classList.add('hidden');
+  gameScreen.classList.add('hidden');
+  resultScreen.classList.add('hidden');
+  if (name === 'config') configScreen.classList.remove('hidden');
+  if (name === 'game') gameScreen.classList.remove('hidden');
+  if (name === 'result') resultScreen.classList.remove('hidden');
+}
+
+function clearAllTimers() {
+  clearTimeout(countdownTimer);
+  clearTimeout(elimTimer);
+}
+
+function resetGame() {
+  clearAllTimers();
+  // Remove all finger dots
+  Object.values(fingers).forEach(f => { if(f.el) f.el.remove(); });
+  fingers = {};
+  phase = "place";
+  colorIndex = 0;
+  countdownOverlay.classList.remove('show');
+  updateCounterBadge();
+  updateInstruction();
+}
+
+function updateCounterBadge() {
+  const count = Object.values(fingers).filter(f=>f.active).length;
+  counterBadge.textContent = `${count} / ${numPlayers} doigts`;
+}
+
+function updateInstruction() {
+  const count = Object.values(fingers).filter(f=>f.active).length;
+  if (phase !== "place") { instruction.style.opacity = "0"; return; }
+  instruction.style.opacity = "1";
+  if (count === 0) {
+    instEmoji.textContent = "☝️";
+    instText.textContent = `Posez ${numPlayers} doigt${numPlayers>1?'s':''} sur l'écran`;
+  } else {
+    instEmoji.textContent = "🤚";
+    const rem = numPlayers - count;
+    instText.textContent = `Encore ${rem} doigt${rem>1?'s':''}…`;
+  }
+}
+
+function vibrate(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern);
+}
+
+// ── TOUCH — écoute sur tout le document pour couvrir tout l'écran ──
+document.addEventListener('touchstart', onTouchStart, { passive: false });
+document.addEventListener('touchmove', onTouchMove, { passive: false });
+document.addEventListener('touchend', onTouchEnd, { passive: false });
+document.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+function onTouchMove(e) {
+  if (gameScreen.classList.contains('hidden')) return;
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    const id = touch.identifier.toString();
+    const f = fingers[id];
+    if (f && f.active) {
+      f.x = touch.clientX;
+      f.y = touch.clientY;
+      f.el.style.left = f.x + 'px';
+      f.el.style.top = f.y + 'px';
+    }
+  }
+}
+
+function onTouchStart(e) {
+  if (gameScreen.classList.contains('hidden')) return;
+  e.preventDefault();
+  if (phase !== "place") return;
+  const activeCount = Object.values(fingers).filter(f=>f.active).length;
+  let added = 0;
+  for (const touch of e.changedTouches) {
+    if (activeCount + added >= numPlayers) break;
+    const id = touch.identifier.toString();
+    if (fingers[id]) continue;
+    const x = touch.clientX;
+    const y = touch.clientY;
+    const color = COLORS[colorIndex++ % COLORS.length];
+    const el = createFingerEl(x, y, color);
+    fingers[id] = { x, y, color, el, active: true };
+    added++;
+    vibrate([25]);
+  }
+  updateCounterBadge();
+  updateInstruction();
+  checkReady();
+}
+
+function onTouchEnd(e) {
+  if (gameScreen.classList.contains('hidden')) return;
+  e.preventDefault();
+  if (phase !== "place") return;
+  let removed = false;
+  for (const touch of e.changedTouches) {
+    const id = touch.identifier.toString();
+    if (fingers[id]) {
+      fingers[id].el.remove();
+      delete fingers[id];
+      removed = true;
+    }
+  }
+  if (removed) {
+    updateCounterBadge();
+    updateInstruction();
+    // Cancel countdown if in locked
+    if (phase === "locked") {
+      phase = "place";
+      clearTimeout(countdownTimer);
+      countdownOverlay.classList.remove('show');
+    }
+  }
+}
+
+function createFingerEl(x, y, color) {
+  const el = document.createElement('div');
+  el.className = 'finger-dot';
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.background = color;
+  el.style.boxShadow = `0 0 24px ${color}77, 0 0 60px ${color}33`;
+  el.textContent = '●';
+  gameScreen.appendChild(el);
+  return el;
+}
+
+function checkReady() {
+  const count = Object.values(fingers).filter(f=>f.active).length;
+  if (count === numPlayers && phase === "place") {
+    phase = "locked";
+    startCountdown(3);
+  }
+}
+
+function startCountdown(n) {
+  countdownOverlay.classList.add('show');
+  countdownNum.style.animation = 'none';
+  countdownNum.offsetHeight; // reflow
+  countdownNum.style.animation = 'countPulse 0.8s ease forwards';
+  countdownNum.textContent = n;
+  instruction.style.opacity = "0";
+
+  if (n === 0) {
+    setTimeout(() => {
+      countdownOverlay.classList.remove('show');
+      startElimination();
+    }, 600);
+    return;
+  }
+  countdownTimer = setTimeout(() => startCountdown(n - 1), 1000);
+}
+
+function startElimination() {
+  phase = "eliminating";
+  const ids = Object.keys(fingers).filter(id => fingers[id].active);
+  const shuffled = ids.sort(() => Math.random() - 0.5);
+  const toElim = shuffled.slice(0, numPlayers - numWinners);
+  const toWin = shuffled.slice(numPlayers - numWinners);
+
+  let i = 0;
+  function elimNext() {
+    if (i >= toElim.length) {
+      phase = "done";
+      setTimeout(() => showResult(toWin), 400);
+      return;
+    }
+    const id = toElim[i];
+    const f = fingers[id];
+    // Ripple effect
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    ripple.style.left = f.x + 'px';
+    ripple.style.top = f.y + 'px';
+    ripple.style.background = f.color;
+    gameScreen.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 600);
+
+    f.el.classList.add('eliminated');
+    f.el.textContent = '✕';
+    f.active = false;
+    vibrate([150]);
+    i++;
+    elimTimer = setTimeout(elimNext, 550 + Math.random() * 350);
+  }
+  elimTimer = setTimeout(elimNext, 700);
+}
+
+function showResult(winnerIds) {
+  vibrate([100, 50, 100, 50, 300]);
+  const winnersRow = document.getElementById('winners-row');
+  winnersRow.innerHTML = '';
+  winnerIds.forEach((id, i) => {
+    const f = fingers[id];
+    const circle = document.createElement('div');
+    circle.className = 'winner-circle';
+    circle.style.background = f ? f.color : COLORS[i];
+    circle.style.boxShadow = `0 0 32px ${f ? f.color : COLORS[i]}88`;
+    circle.style.animationDelay = (i * 0.12) + 's';
+    circle.textContent = i + 1;
+    winnersRow.appendChild(circle);
+  });
+  document.getElementById('result-title').textContent =
+    numWinners === 1 ? '🏆 Le gagnant !' : `🏆 Les ${numWinners} gagnants !`;
+  document.getElementById('result-subtitle').textContent =
+    `Doigt${winnerIds.length > 1 ? 's' : ''} survivant${winnerIds.length > 1 ? 's' : ''} sur ${numPlayers} joueurs`;
+  showScreen('result');
+}
+
+updateConfig();
+</script>
+</body>
+</html>
