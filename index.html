@@ -141,6 +141,8 @@
   const TEAM_COLORS = ['#FF5C7A','#3DD6C6','#FFC53D','#7C8CFF','#B66DFF'];
   const TEAM_NAMES = ['A','B','C','D','E'];
   const HOLD = 1800;      // ms d'immobilité avant le tirage
+  const SHUFFLE_MS = 1100; // durée du brassage des équipes
+  const GHOST_LABEL_MS = 1600; // le numéro reste visible après avoir levé le doigt
   const BG = '#0a0a12';
   const R = 40;           // rayon d'un doigt
 
@@ -160,7 +162,7 @@
   const fingers = new Map();   // id -> doigt
   const ghosts = [];           // doigts levés qui s'effacent
   let phase = 'idle';          // idle | waiting | result
-  let lastChange = 0, resultAt = 0, winner = null, lastTick = -1;
+  let lastChange = 0, resultAt = 0, winner = null, lastTick = -1, uiHoldUntil = 0;
 
   const required = () => settings.mode === 'elus' ? settings.elus + 1
                         : settings.mode === 'teams' ? Math.max(2, settings.teams) : 2;
@@ -245,14 +247,14 @@
 
   function updateHint() {
     const n = fingers.size, need = required();
-    const showUi = phase === 'idle' && n === 0;
+    const showUi = phase === 'idle' && n === 0 && performance.now() >= uiHoldUntil;
     panel.classList.toggle('hidden-ui', !showUi);
     soundBtn.style.opacity = showUi ? 1 : 0; soundBtn.style.pointerEvents = showUi ? '' : 'none';
     idleArt.style.opacity = showUi ? 1 : 0;
     let main = '', sub = '';
     if (phase === 'result') {
       if (settings.mode === 'elus') main = settings.elus === 1 ? 'Désigné !' : `Les ${settings.elus} élus !`;
-      else if (settings.mode === 'teams') main = 'Équipes formées';
+      else if (settings.mode === 'teams') main = performance.now() - resultAt < SHUFFLE_MS ? 'On mélange…' : 'Équipes formées';
       else main = 'Ordre de passage';
       sub = 'Levez les doigts pour rejouer';
     } else if (n > 0 && n < need) {
@@ -310,7 +312,11 @@
     if (!removed) return;
     e.preventDefault();
     if (phase === 'result') {
-      if (fingers.size === 0) { phase = 'idle'; winner = null; updateHint(); }
+      if (fingers.size === 0) {
+        phase = 'idle'; winner = null;
+        uiHoldUntil = performance.now() + GHOST_LABEL_MS;   // laisse le temps de lire son numéro
+        updateHint(); setTimeout(updateHint, GHOST_LABEL_MS + 20);
+      }
     } else changed();
   }
   document.addEventListener('touchstart', onStart, { passive: false });
@@ -329,14 +335,19 @@
       list.slice(0, settings.elus).forEach(f => f.chosen = true);
       if (settings.elus === 1) winner = list[0];
     } else if (settings.mode === 'teams') {
-      list.forEach((f, i) => { f.team = i % settings.teams; f.teamColor = TEAM_COLORS[f.team]; });
+      const seeds = new Uint32Array(list.length); crypto.getRandomValues(seeds);
+      list.forEach((f, i) => { f.team = i % settings.teams; f.teamColor = TEAM_COLORS[f.team]; f.seed = seeds[i] % 1000; });
     } else {
       list.forEach((f, i) => { f.rank = i + 1; f.revealAt = now + 250 + i * 380; });
     }
     phase = 'result'; resultAt = now;
     updateHint();
+    if (settings.mode === 'teams') setTimeout(updateHint, SHUFFLE_MS);
     if (settings.mode === 'ordre') {
       list.forEach((f, i) => tone(440 + i * 90, .12, .25 + i * .38));
+    } else if (settings.mode === 'teams') {
+      for (let i = 0; i < 9; i++) tone(500 + (i % 3) * 120, .05, i * (.06 + i * .008), .07);
+      [523, 784].forEach((fq, i) => tone(fq, .22, SHUFFLE_MS / 1000 + i * .1, .13, 'triangle'));
     } else {
       [523, 659, 784, 1047].forEach((fq, i) => tone(fq, .22, i * .09, .13, 'triangle'));
     }
@@ -353,6 +364,19 @@
   function label(x, y, text, size, color = BG) {
     ctx.font = `900 ${size}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(text, x, y + 1);
+  }
+
+  // pastille au-dessus du doigt (le doigt cache le centre du rond)
+  function badge(x, y, text, color, k = 1) {
+    const s = Math.max(0, k);
+    if (s <= 0) return;
+    const above = y - R - 70 > 40;
+    const by = above ? y - R - 46 : y + R + 46;
+    ctx.beginPath(); ctx.moveTo(x, above ? y - R - 14 : y + R + 14); ctx.lineTo(x, above ? by + 26 * s : by - 26 * s);
+    ctx.strokeStyle = hexA(color, .6); ctx.lineWidth = 3; ctx.stroke();
+    circle(x, by, 28 * s, color);
+    ring(x, by, 28 * s, 'rgba(10,10,18,.9)', 3);
+    label(x, by, text, 30 * s);
   }
 
   function drawFinger(f, now, alpha = 1) {
@@ -372,17 +396,24 @@
         circle(f.x, f.y, r, f.color);
         if (settings.elus > 1) label(f.x, f.y, '★', 30);
       } else if (settings.mode === 'teams') {
-        const k = ease(tr / 420);
-        ring(f.x, f.y, (R + 14) * pulse, hexA(f.teamColor, .6), 4);
-        circle(f.x, f.y, R * pulse, f.color);
-        circle(f.x, f.y, R * pulse * k, f.teamColor);
-        if (k > .5) label(f.x, f.y, TEAM_NAMES[f.team], 30 * back((tr - 200) / 300));
+        if (tr < SHUFFLE_MS) {
+          // brassage : les couleurs d'équipe défilent avant de se figer
+          const step = Math.floor(tr / (55 + tr / 12 + (f.seed % 35)));
+          const c = TEAM_COLORS[(step + f.seed) % settings.teams];
+          ring(f.x, f.y, (R + 14) * pulse, hexA(c, .5), 4);
+          circle(f.x, f.y, R * pulse, c);
+        } else {
+          const k = back((tr - SHUFFLE_MS) / 300);
+          ring(f.x, f.y, (R + 14) * pulse * (1 + .15 * (1 - k)), hexA(f.teamColor, .7), 4);
+          circle(f.x, f.y, R * pulse, f.teamColor);
+          badge(f.x, f.y, TEAM_NAMES[f.team], f.teamColor, k);
+        }
       } else if (settings.mode === 'ordre') {
         const shown = now >= f.revealAt, k = back((now - f.revealAt) / 320);
         const big = f.rank === 1 && shown ? 1.15 : 1;
         ring(f.x, f.y, (R + 14) * pulse * big, hexA(f.color, shown ? .8 : .3), 4);
         circle(f.x, f.y, R * pulse * big, shown ? f.color : hexA(f.color, .35));
-        if (shown) label(f.x, f.y, String(f.rank), 34 * k);
+        if (shown) badge(f.x, f.y, String(f.rank), f.color, k);
       }
     } else if (phase === 'result') {
       // perdants (mode élus) : rétrécissent et s'éteignent
@@ -431,7 +462,22 @@
 
     // doigts levés qui s'effacent
     for (let i = ghosts.length - 1; i >= 0; i--) {
-      const g = ghosts[i], a = 1 - (now - g.gone) / 260;
+      const g = ghosts[i], age = now - g.gone;
+      const teamReady = g.team != null && g.gone - resultAt >= SHUFFLE_MS;
+      const rankReady = g.rank != null && g.gone >= g.revealAt;
+      if (g.wasResult && (teamReady || rankReady)) {
+        // le doigt est levé : on montre son numéro / sa lettre en grand
+        if (age > GHOST_LABEL_MS) { ghosts.splice(i, 1); continue; }
+        const a = Math.min(1, (GHOST_LABEL_MS - age) / 300), k = back(age / 260);
+        const c = teamReady ? g.teamColor : g.color;
+        ctx.globalAlpha = a;
+        ring(g.x, g.y, (R + 16) * (0.9 + 0.2 * k), hexA(c, .7), 4);
+        circle(g.x, g.y, (R + 6) * (0.9 + 0.2 * k), c);
+        label(g.x, g.y, teamReady ? TEAM_NAMES[g.team] : String(g.rank), 40 * k);
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      const a = 1 - age / 260;
       if (a <= 0) { ghosts.splice(i, 1); continue; }
       circle(g.x, g.y, R * (0.6 + 0.4 * a), hexA(g.color, a * 0.8));
     }
