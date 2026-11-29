@@ -18,10 +18,105 @@
     position: fixed; inset: 0; overflow: hidden;
     background: #0a0a12; color: #fff;
     font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
-    touch-action: none; overscroll-behavior: none;
+    touch-action: manipulation; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  canvas { position: fixed; inset: 0; display: block; }
+  #c { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  /* ── Outils : on n'affiche que celui qui est choisi ── */
+  body:not([data-tool="doigts"]) .t-doigts { display: none !important; }
+  body:not([data-tool="coin"]) .t-coin { display: none !important; }
+  body:not([data-tool="wheel"]) .t-wheel { display: none !important; }
+
+  #tabs {
+    position: fixed; z-index: 20; left: 16px;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    display: flex; gap: 2px; padding: 4px; border-radius: 18px;
+    background: rgba(26, 26, 40, .82);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.07);
+    transition: opacity .25s;
+  }
+  #tabs button {
+    border: 0; background: transparent; color: #8a8aa3;
+    font: inherit; font-size: 14px; font-weight: 800; padding: 9px 13px; border-radius: 14px;
+    transition: background .2s, color .2s;
+  }
+  #tabs button.on { background: #fff; color: #0a0a12; }
+
+  .tool-screen {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 84px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+  }
+
+  /* ── Pile ou face ── */
+  #coin-screen { justify-content: center; }
+  .coin-stage { position: relative; width: 210px; height: 210px; perspective: 900px; margin-bottom: 64px; }
+  .coin { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+  .coin .face {
+    position: absolute; inset: 0; border-radius: 50%;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 0 9px rgba(0,0,0,.13), inset 0 0 0 13px rgba(255,255,255,.28), 0 10px 40px rgba(0,0,0,.35);
+  }
+  .coin .face::before {
+    content: ""; position: absolute; inset: 26px; border-radius: 50%;
+    border: 3px dashed currentColor; opacity: .3;
+  }
+  .coin .face span { font-size: 38px; font-weight: 900; letter-spacing: 3px; }
+  .coin .front { background: radial-gradient(circle at 35% 30%, #FFE6A0, #FFC53D 45%, #D18C12 100%); color: #6b4300; }
+  .coin .back  { background: radial-gradient(circle at 35% 30%, #F2F5FA, #BFC8D9 45%, #7B859A 100%); color: #2f3646; transform: rotateX(180deg); }
+  .coin-shadow {
+    position: absolute; left: 50%; bottom: -44px; width: 150px; height: 18px; margin-left: -75px;
+    border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(7px);
+  }
+  .big-result { font-size: 44px; font-weight: 900; letter-spacing: -1px; min-height: 54px; text-align: center; }
+  .small-muted { margin-top: 6px; font-size: 15px; font-weight: 600; color: #8a8aa3; text-align: center; }
+
+  /* ── Roue ── */
+  #wheel-screen { justify-content: flex-start; }
+  .wheel-wrap { position: relative; margin-top: 4px; }
+  #wheel { display: block; touch-action: none; }
+  .pointer {
+    position: absolute; left: 50%; top: -10px; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent;
+    border-top: 26px solid #fff; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5));
+  }
+  #wheel-screen .big-result { font-size: 32px; margin-top: 14px; min-height: 40px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wheel-actions { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-main {
+    border: 0; border-radius: 999px; padding: 14px 34px; background: #fff; color: #0a0a12;
+    font: inherit; font-size: 17px; font-weight: 900;
+  }
+  .btn-ghost {
+    border: 0; border-radius: 999px; padding: 14px 20px; background: rgba(255,255,255,.1); color: #fff;
+    font: inherit; font-size: 15px; font-weight: 800; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .btn-main:active, .btn-ghost:active { transform: scale(.96); }
+  .btn-main:disabled { opacity: .4; }
+  .editor {
+    width: min(100%, 400px); margin-top: 16px; padding: 12px; border-radius: 22px;
+    background: rgba(26,26,40,.82); border: 1px solid rgba(255,255,255,.07);
+    display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; max-height: 120px; touch-action: pan-y; }
+  .chip {
+    display: flex; align-items: center; gap: 7px; padding: 7px 6px 7px 11px; border-radius: 999px;
+    background: rgba(255,255,255,.08); font-size: 14px; font-weight: 700;
+  }
+  .chip i { width: 10px; height: 10px; border-radius: 50%; display: block; flex: none; }
+  .chip button {
+    border: 0; background: rgba(255,255,255,.12); color: #fff; width: 22px; height: 22px; border-radius: 50%;
+    font: inherit; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  #add-form { display: flex; gap: 8px; margin-top: 10px; }
+  #add-input {
+    flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 12px 14px;
+    background: rgba(0,0,0,.35); color: #fff; font: inherit; font-size: 16px; font-weight: 600;
+    user-select: text; -webkit-user-select: text; outline: none;
+  }
+  #add-form button { border: 0; border-radius: 14px; width: 48px; background: #fff; color: #0a0a12; font: inherit; font-size: 24px; font-weight: 900; }
+  .editing-locked .editor { opacity: .4; pointer-events: none; }
 
   #hint {
     position: fixed; left: 0; right: 0;
@@ -92,10 +187,49 @@
   #haptic-switch { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
 </style>
 </head>
-<body>
-<canvas id="c"></canvas>
+<body data-tool="doigts">
+<canvas id="c" class="t-doigts"></canvas>
 
-<div id="idle-art">
+<nav id="tabs" class="ui-el">
+  <button data-tool="doigts">Doigts</button>
+  <button data-tool="coin">Pièce</button>
+  <button data-tool="wheel">Roue</button>
+</nav>
+
+<!-- PILE OU FACE -->
+<div class="tool-screen t-coin" id="coin-screen">
+  <div class="coin-stage">
+    <div class="coin" id="coin">
+      <div class="face front"><span>FACE</span></div>
+      <div class="face back"><span>PILE</span></div>
+    </div>
+    <div class="coin-shadow" id="coin-shadow"></div>
+  </div>
+  <div class="big-result" id="coin-result">Pile ou face ?</div>
+  <div class="small-muted" id="coin-sub">Touchez l'écran pour lancer</div>
+</div>
+
+<!-- ROUE -->
+<div class="tool-screen t-wheel" id="wheel-screen">
+  <div class="wheel-wrap">
+    <canvas id="wheel"></canvas>
+    <div class="pointer"></div>
+  </div>
+  <div class="big-result" id="wheel-result"></div>
+  <div class="wheel-actions">
+    <button class="btn-main" id="spin">Tourner</button>
+    <button class="btn-ghost" id="remove-winner" style="display:none"></button>
+  </div>
+  <div class="editor">
+    <div class="chips" id="chips"></div>
+    <form id="add-form" autocomplete="off">
+      <input id="add-input" placeholder="Ajouter (prénom, resto…)" maxlength="24" enterkeyhint="done">
+      <button type="submit" aria-label="Ajouter">+</button>
+    </form>
+  </div>
+</div>
+
+<div id="idle-art" class="t-doigts">
   <div class="dots">
     <div class="dot" style="left:6px;top:40px;background:#FF5C7A;color:#FF5C7A"></div>
     <div class="dot" style="left:52px;top:6px;background:#3DD6C6;color:#3DD6C6;animation-delay:.3s"></div>
@@ -105,11 +239,11 @@
   <div class="tag">Posez vos doigts, le hasard décide.</div>
 </div>
 
-<div id="hint"><div class="main"></div><div class="sub"></div></div>
+<div id="hint" class="t-doigts"><div class="main"></div><div class="sub"></div></div>
 
 <button id="sound" class="ui-el" aria-label="Son">🔊</button>
 
-<div class="ui ui-el" id="panel">
+<div class="ui ui-el t-doigts" id="panel">
   <div class="seg" id="modes">
     <button data-mode="elus">Élus</button>
     <button data-mode="teams">Équipes</button>
@@ -133,7 +267,7 @@
 <script>
 (() => {
   // ───────── Réglages (sauvegardés sur le téléphone) ─────────
-  const settings = { mode: 'elus', elus: 1, teams: 2, sound: true };
+  const settings = { tool: 'doigts', mode: 'elus', elus: 1, teams: 2, sound: true, wheel: ['Pizza', 'Sushi', 'Burger', 'Tacos'] };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('chooser-settings') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('chooser-settings', JSON.stringify(settings)); } catch (e) {} };
 
@@ -204,6 +338,7 @@
 
   // ───────── Interface ─────────
   const panel = document.getElementById('panel'), soundBtn = document.getElementById('sound');
+  const tabs = document.getElementById('tabs');
   const idleArt = document.getElementById('idle-art');
   const hint = document.getElementById('hint'), hintMain = hint.querySelector('.main'), hintSub = hint.querySelector('.sub');
   const valEl = document.getElementById('val'), stepLabel = document.getElementById('step-label');
@@ -249,7 +384,9 @@
     const n = fingers.size, need = required();
     const showUi = phase === 'idle' && n === 0 && performance.now() >= uiHoldUntil;
     panel.classList.toggle('hidden-ui', !showUi);
-    soundBtn.style.opacity = showUi ? 1 : 0; soundBtn.style.pointerEvents = showUi ? '' : 'none';
+    const chrome = settings.tool !== 'doigts' || showUi;
+    soundBtn.style.opacity = chrome ? 1 : 0; soundBtn.style.pointerEvents = chrome ? '' : 'none';
+    tabs.style.opacity = chrome ? 1 : 0; tabs.style.pointerEvents = chrome ? '' : 'none';
     idleArt.style.opacity = showUi ? 1 : 0;
     let main = '', sub = '';
     if (phase === 'result') {
@@ -279,6 +416,7 @@
 
   function onStart(e) {
     unlockAudio();
+    if (settings.tool !== 'doigts') return;
     if (fingers.size === 0 && phase !== 'result' && e.target.closest && e.target.closest('.ui-el')) return; // laisse les boutons marcher
     e.preventDefault();
     if (phase === 'result') return;
@@ -440,6 +578,7 @@
   }
 
   function frame(now) {
+    if (settings.tool !== 'doigts') { requestAnimationFrame(frame); return; }
     // déclenche le tirage
     if (phase === 'waiting' && fingers.size >= required()) {
       const p = (now - lastChange) / HOLD;
@@ -489,6 +628,178 @@
     requestAnimationFrame(frame);
   }
 
+  // ═════════ Onglets ═════════
+  function setTool(t) {
+    settings.tool = t; save();
+    document.body.dataset.tool = t;
+    tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+    if (t === 'wheel') { sizeWheel(); drawWheel(); }
+    updateHint();
+  }
+  tabs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+  // ═════════ Pile ou face ═════════
+  const coin = document.getElementById('coin'), coinShadow = document.getElementById('coin-shadow');
+  const coinResult = document.getElementById('coin-result'), coinSub = document.getElementById('coin-sub');
+  let coinRot = 0, coinBusy = false;
+  document.getElementById('coin-screen').addEventListener('click', () => {
+    if (coinBusy) return;
+    unlockAudio(); coinBusy = true;
+    const r = new Uint32Array(1); crypto.getRandomValues(r);
+    const isFace = r[0] % 2 === 0;
+    const from = coinRot;
+    const to = Math.ceil((from + 1) / 360) * 360 + 360 * 5 + (isFace ? 0 : 180);
+    coinRot = to;
+    const D = 1500;
+    coin.animate([
+      { transform: `translateY(0) rotateX(${from}deg) scale(1)` },
+      { transform: `translateY(-190px) rotateX(${(from + to) / 2}deg) scale(1.25)`, offset: .45 },
+      { transform: `translateY(0) rotateX(${to}deg) scale(1)` }
+    ], { duration: D, easing: 'cubic-bezier(.3,.05,.35,1)', fill: 'forwards' });
+    coinShadow.animate([
+      { transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.45)', opacity: .35, offset: .45 }, { transform: 'scale(1)', opacity: 1 }
+    ], { duration: D, easing: 'cubic-bezier(.3,.05,.35,1)' });
+    coinResult.textContent = '…'; coinResult.style.color = '#fff'; coinSub.textContent = '';
+    for (let i = 0; i < 10; i++) tone(900 + (i % 2) * 200, .03, i * .12, .05);
+    setTimeout(() => {
+      coinResult.textContent = isFace ? 'Face' : 'Pile';
+      coinResult.style.color = isFace ? '#FFC53D' : '#C9D1E0';
+      coinSub.textContent = 'Touchez pour relancer';
+      tone(isFace ? 784 : 659, .25, 0, .14, 'triangle'); tone(isFace ? 1047 : 880, .3, .1, .12, 'triangle');
+      haptic(40);
+      coinBusy = false;
+    }, D);
+  });
+
+  // ═════════ Roue ═════════
+  const wcv = document.getElementById('wheel'), wctx = wcv.getContext('2d');
+  const wheelResult = document.getElementById('wheel-result'), spinBtn = document.getElementById('spin');
+  const removeBtn = document.getElementById('remove-winner'), chipsEl = document.getElementById('chips');
+  const addForm = document.getElementById('add-form'), addInput = document.getElementById('add-input');
+  const wheelScreen = document.getElementById('wheel-screen');
+  let wSize = 300, wAngle = 0, wSpinning = false, wWinner = null;
+
+  const wheelColor = i => {
+    const n = settings.wheel.length;
+    let c = PALETTE[i % 9];
+    if (i === n - 1 && n > 1 && c === PALETTE[0]) c = PALETTE[(i + 1) % 9];   // évite 2 couleurs identiques côte à côte
+    return c;
+  };
+
+  function sizeWheel() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    wSize = Math.round(Math.min(innerWidth - 56, innerHeight * 0.42, 360));
+    wcv.width = wSize * dpr; wcv.height = wSize * dpr;
+    wcv.style.width = wSize + 'px'; wcv.style.height = wSize + 'px';
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', () => { if (settings.tool === 'wheel') { sizeWheel(); drawWheel(); } });
+
+  function fitText(t, maxW) {
+    if (wctx.measureText(t).width <= maxW) return t;
+    while (t.length > 1 && wctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t + '…';
+  }
+
+  function drawWheel() {
+    const opts = settings.wheel, n = opts.length, c = wSize / 2, r = c - 4;
+    wctx.clearRect(0, 0, wSize, wSize);
+    if (n === 0) {
+      wctx.beginPath(); wctx.arc(c, c, r, 0, Math.PI * 2); wctx.fillStyle = 'rgba(255,255,255,.06)'; wctx.fill();
+      wctx.font = '700 16px ui-rounded, -apple-system, system-ui, sans-serif';
+      wctx.fillStyle = '#8a8aa3'; wctx.textAlign = 'center'; wctx.textBaseline = 'middle';
+      wctx.fillText('Ajoutez des options ↓', c, c);
+      return;
+    }
+    const seg = Math.PI * 2 / n;
+    const fs = n <= 4 ? 21 : n <= 8 ? 18 : n <= 12 ? 15 : 13;
+    for (let i = 0; i < n; i++) {
+      const a0 = wAngle + i * seg - Math.PI / 2, a1 = a0 + seg;
+      wctx.globalAlpha = wWinner === null || wWinner === i ? 1 : .3;
+      wctx.beginPath(); wctx.moveTo(c, c); wctx.arc(c, c, r, a0, a1); wctx.closePath();
+      wctx.fillStyle = n === 1 ? PALETTE[0] : wheelColor(i); wctx.fill();
+      wctx.strokeStyle = BG; wctx.lineWidth = n > 1 ? 3 : 0; if (n > 1) wctx.stroke();
+      wctx.save();
+      wctx.translate(c, c); wctx.rotate(a0 + seg / 2);
+      wctx.font = `800 ${fs}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
+      wctx.fillStyle = BG; wctx.textAlign = 'right'; wctx.textBaseline = 'middle';
+      wctx.fillText(fitText(opts[i], r * 0.66), r - 16, 1);
+      wctx.restore();
+    }
+    wctx.globalAlpha = 1;
+    wctx.beginPath(); wctx.arc(c, c, r, 0, Math.PI * 2); wctx.strokeStyle = 'rgba(255,255,255,.14)'; wctx.lineWidth = 4; wctx.stroke();
+    wctx.beginPath(); wctx.arc(c, c, r * 0.13, 0, Math.PI * 2); wctx.fillStyle = BG; wctx.fill();
+    wctx.lineWidth = 4; wctx.strokeStyle = '#fff'; wctx.stroke();
+  }
+
+  const pointerIndex = (angle, n) => {
+    const seg = Math.PI * 2 / n, TAU = Math.PI * 2;
+    return Math.floor((((-angle) % TAU) + TAU) % TAU / seg) % n;
+  };
+
+  function renderChips() {
+    chipsEl.innerHTML = '';
+    settings.wheel.forEach((o, i) => {
+      const chip = document.createElement('div'); chip.className = 'chip';
+      const dot = document.createElement('i'); dot.style.background = wheelColor(i);
+      const txt = document.createElement('span'); txt.textContent = o;
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Retirer ' + o);
+      x.addEventListener('click', () => { settings.wheel.splice(i, 1); optionsChanged(); });
+      chip.append(dot, txt, x); chipsEl.appendChild(chip);
+    });
+    spinBtn.disabled = settings.wheel.length < 2;
+  }
+  function optionsChanged() {
+    wWinner = null; wheelResult.textContent = ''; removeBtn.style.display = 'none';
+    save(); renderChips(); drawWheel();
+  }
+  addForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = addInput.value.trim();
+    if (!v || settings.wheel.length >= 20) return;
+    settings.wheel.push(v); addInput.value = '';
+    optionsChanged();
+  });
+  removeBtn.addEventListener('click', () => {
+    if (wWinner === null || wSpinning) return;
+    settings.wheel.splice(wWinner, 1); optionsChanged();
+  });
+
+  function spin() {
+    const n = settings.wheel.length;
+    if (wSpinning || n < 2) return;
+    unlockAudio();
+    wSpinning = true; wWinner = null; wheelScreen.classList.add('editing-locked');
+    wheelResult.textContent = ''; removeBtn.style.display = 'none'; spinBtn.disabled = true;
+    const r = new Uint32Array(2); crypto.getRandomValues(r);
+    const win = r[0] % n, u = 0.15 + (r[1] / 4294967296) * 0.7;   // jamais pile sur une frontière
+    const TAU = Math.PI * 2, seg = TAU / n;
+    const desired = ((-(win + u) * seg) % TAU + TAU) % TAU;
+    const cur = ((wAngle % TAU) + TAU) % TAU;
+    const start = wAngle, target = wAngle + ((desired - cur + TAU) % TAU) + TAU * 6;
+    const D = 4600 + (r[1] % 900), t0 = performance.now();
+    let lastIdx = pointerIndex(wAngle, n);
+    (function step(now) {
+      const t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 4);
+      wAngle = start + (target - start) * e;
+      const idx = pointerIndex(wAngle, n);
+      if (idx !== lastIdx) { lastIdx = idx; tone(1200, .025, 0, .05, 'square'); }
+      drawWheel();
+      if (t < 1) { requestAnimationFrame(step); return; }
+      wSpinning = false; wWinner = win; drawWheel();
+      wheelScreen.classList.remove('editing-locked'); spinBtn.disabled = false;
+      wheelResult.textContent = settings.wheel[win];
+      wheelResult.style.color = wheelColor(win);
+      if (n > 2) { removeBtn.textContent = `Retirer « ${settings.wheel[win]} »`; removeBtn.style.display = ''; }
+      [523, 659, 784, 1047].forEach((fq, i) => tone(fq, .22, i * .09, .13, 'triangle'));
+      haptic(50);
+    })(performance.now());
+  }
+  spinBtn.addEventListener('click', spin);
+  wcv.addEventListener('click', spin);
+
+  renderChips(); sizeWheel(); drawWheel();
+  setTool(['doigts', 'coin', 'wheel'].includes(settings.tool) ? settings.tool : 'doigts');
   renderPanel(); updateHint();
   requestAnimationFrame(frame);
 
