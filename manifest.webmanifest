@@ -1,15 +1,24 @@
 {
+  "id": "./",
   "name": "Chooser",
   "short_name": "Chooser",
   "description": "Posez vos doigts, le hasard décide.",
+  "lang": "fr",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0a0a12",
   "theme_color": "#0a0a12",
+  "categories": ["games", "entertainment", "utilities"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshot-doigts.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Posez vos doigts, le hasard désigne" },
+    { "src": "screenshot-roue.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "La roue, avec vos listes enregistrées" }
   ]
 }
